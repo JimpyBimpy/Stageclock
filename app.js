@@ -660,6 +660,7 @@
     els.btnNextSpeaker.hidden = !nextItem;
     const visible = state.settings.showUpNext && state.mode === "countdown" && Boolean(nextItem);
     els.upNext.hidden = !visible;
+    els.modes.countdown.classList.toggle("has-up-next", visible);
     if (!visible) {
       return;
     }
