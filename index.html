@@ -129,6 +129,31 @@
     <button id="close-presenter" class="icon-btn presenter-close" type="button" title="Close presenter (Esc)" aria-label="Close presenter">✕</button>
   </div>
 
+  <div id="agenda-editor" class="agenda-editor" role="dialog" aria-modal="true" aria-labelledby="agenda-editor-heading" hidden>
+    <form id="agenda-edit-form" class="agenda-editor-card">
+      <h2 id="agenda-editor-heading">Edit agenda item</h2>
+      <label for="edit-agenda-title">Title
+        <input type="text" id="edit-agenda-title" required />
+      </label>
+      <label for="edit-agenda-speaker">Speaker
+        <input type="text" id="edit-agenda-speaker" />
+      </label>
+      <div class="agenda-editor-row">
+        <label for="edit-agenda-time">Start time
+          <input type="time" id="edit-agenda-time" required />
+        </label>
+        <label for="edit-agenda-duration">Duration (minutes)
+          <input type="number" id="edit-agenda-duration" min="0.5" max="1440" step="any" required />
+        </label>
+      </div>
+      <p class="hint">Later items are recalculated from this start time and duration.</p>
+      <div class="button-row">
+        <button type="submit">Save changes</button>
+        <button id="btn-cancel-agenda-edit" type="button">Cancel</button>
+      </div>
+    </form>
+  </div>
+
   <button id="open-settings" class="open-settings" type="button" title="Settings (S)" aria-label="Open settings">⚙</button>
   <noscript><p class="noscript">Stage Clock requires JavaScript to run.</p></noscript>
 </body>

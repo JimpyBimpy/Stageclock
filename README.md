@@ -13,6 +13,8 @@ A fullscreen stage presentation clock with a countdown timer, Excel/CSV agenda i
 - Import agendas from Excel (`.xlsx`, `.xls`) or CSV files using SheetJS.
 - Parse **Time**, **Title**, **Speaker**, and **Duration** columns with case-insensitive and partial header matching.
 - Select any agenda item to make it current and load its duration.
+- Edit an item's title, speaker, start time, and duration directly in Agenda view.
+- Changing a start time or duration recalculates later items' start and end times.
 - Load a built-in sample agenda or clear the current agenda.
 
 ### Timer
@@ -46,7 +48,7 @@ A fullscreen stage presentation clock with a countdown timer, Excel/CSV agenda i
 | `3` | Agenda mode |
 | `→` | Next agenda item |
 | `←` | Previous agenda item |
-| `Esc` | Close presenter overlay or settings |
+| `Esc` | Close agenda editor, presenter overlay, or settings |
 
 ## Agenda file format
 

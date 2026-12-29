@@ -36,6 +36,7 @@
   let clockInterval = null;
   let timerInterval = null;
   let audioContext = null;
+  let agendaEditIndex = null;
 
   function byId(id) {
     return document.getElementById(id);
@@ -71,6 +72,13 @@
     els.btnLoadSample = byId("btn-load-sample");
     els.btnClearAgenda = byId("btn-clear-agenda");
     els.agendaSummary = byId("agenda-summary");
+    els.agendaEditor = byId("agenda-editor");
+    els.agendaEditForm = byId("agenda-edit-form");
+    els.agendaEditTitle = byId("edit-agenda-title");
+    els.agendaEditSpeaker = byId("edit-agenda-speaker");
+    els.agendaEditTime = byId("edit-agenda-time");
+    els.agendaEditDuration = byId("edit-agenda-duration");
+    els.btnCancelAgendaEdit = byId("btn-cancel-agenda-edit");
     els.colorText = byId("color-text");
     els.colorBg = byId("color-bg");
     els.showUpNext = byId("show-up-next");
@@ -125,6 +133,51 @@
       return text;
     }
     return `${match[1].padStart(2, "0")}:${match[2]}`;
+  }
+
+  function timeToMinutes(value) {
+    const match = formatTime(value).match(/^(\d{1,2}):(\d{2})$/);
+    if (!match) {
+      return null;
+    }
+    const hours = Number(match[1]);
+    const minutes = Number(match[2]);
+    if (hours > 23 || minutes > 59) {
+      return null;
+    }
+    return hours * 60 + minutes;
+  }
+
+  function minutesToTime(totalMinutes) {
+    const normalized = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
+    return `${pad(Math.floor(normalized / 60))}:${pad(normalized % 60)}`;
+  }
+
+  function addMinutesToTime(value, minutes) {
+    const start = timeToMinutes(value);
+    const duration = Number(minutes);
+    if (start === null || !Number.isFinite(duration)) {
+      return "";
+    }
+    return minutesToTime(start + duration);
+  }
+
+  function getAgendaEndTime(item) {
+    return addMinutesToTime(item.time, parseDuration(item.duration) || 0);
+  }
+
+  function recalculateAgendaTimes(startIndex) {
+    const firstItem = state.agenda[startIndex];
+    let nextStart = firstItem ? timeToMinutes(firstItem.time) : null;
+    if (nextStart === null) {
+      return false;
+    }
+    for (let index = startIndex; index < state.agenda.length; index += 1) {
+      const item = state.agenda[index];
+      item.time = minutesToTime(nextStart);
+      nextStart += parseDuration(item.duration) || 0;
+    }
+    return true;
   }
 
   function normaliseTime(value) {
@@ -457,6 +510,67 @@
     saveState();
   }
 
+  function openAgendaEditor(index) {
+    const item = state.agenda[index];
+    if (!item) {
+      return;
+    }
+    agendaEditIndex = index;
+    const previousItem = state.agenda[index - 1];
+    els.agendaEditTitle.value = item.title || "";
+    els.agendaEditSpeaker.value = item.speaker || "";
+    els.agendaEditTime.value = item.time || (previousItem ? getAgendaEndTime(previousItem) : "");
+    els.agendaEditDuration.value = item.duration ?? "";
+    els.agendaEditor.hidden = false;
+    els.agendaEditTitle.focus();
+  }
+
+  function closeAgendaEditor() {
+    els.agendaEditor.hidden = true;
+    agendaEditIndex = null;
+  }
+
+  function saveAgendaItem(event) {
+    event.preventDefault();
+    if (agendaEditIndex === null) {
+      return;
+    }
+    const item = state.agenda[agendaEditIndex];
+    if (!item) {
+      closeAgendaEditor();
+      return;
+    }
+    const title = els.agendaEditTitle.value.trim();
+    const speaker = els.agendaEditSpeaker.value.trim();
+    const start = normaliseTime(els.agendaEditTime.value);
+    const duration = parseDuration(els.agendaEditDuration.value);
+    if (!title || timeToMinutes(start) === null || !duration) {
+      window.alert("Enter a title, a valid start time, and a duration greater than zero.");
+      return;
+    }
+    const previousStart = item.time;
+    const previousDuration = item.duration;
+    item.title = title;
+    item.speaker = speaker;
+    item.time = start;
+    item.duration = duration;
+    const scheduleChanged = previousStart !== start || previousDuration !== duration;
+    if (scheduleChanged) {
+      recalculateAgendaTimes(agendaEditIndex);
+    }
+    if (agendaEditIndex === state.currentIndex && previousDuration !== duration) {
+      loadCurrentItemDuration();
+    }
+    renderAgenda();
+    updateUpNext();
+    updatePresenter();
+    els.agendaSummary.textContent = scheduleChanged
+      ? `Updated agenda item ${agendaEditIndex + 1}. Later start and end times recalculated.`
+      : `Updated agenda item ${agendaEditIndex + 1}.`;
+    closeAgendaEditor();
+    saveState();
+  }
+
   function renderAgenda() {
     els.agendaList.replaceChildren();
     if (state.agenda.length === 0) {
@@ -468,22 +582,27 @@
     }
 
     state.agenda.forEach((item, index) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "agenda-item";
+      const itemElement = document.createElement("div");
+      itemElement.className = "agenda-item";
       if (index < state.currentIndex) {
-        button.classList.add("completed");
+        itemElement.classList.add("completed");
       }
       if (index === state.currentIndex) {
-        button.classList.add("current");
+        itemElement.classList.add("current");
       }
       if (index === state.currentIndex + 1) {
-        button.classList.add("next");
+        itemElement.classList.add("next");
       }
+
+      const selectButton = document.createElement("button");
+      selectButton.type = "button";
+      selectButton.className = "agenda-select";
 
       const time = document.createElement("span");
       time.className = "ag-time";
-      time.textContent = formatTime(item.time) || "—";
+      const start = formatTime(item.time);
+      const end = getAgendaEndTime(item);
+      time.textContent = start && end ? `${start}–${end}` : start || "—";
 
       const body = document.createElement("span");
       body.className = "ag-body";
@@ -499,9 +618,18 @@
       duration.className = "ag-duration";
       duration.textContent = formatDuration(item.duration);
 
-      button.append(time, body, duration);
-      button.addEventListener("click", () => selectAgendaItem(index, true));
-      els.agendaList.append(button);
+      selectButton.append(time, body, duration);
+      selectButton.addEventListener("click", () => selectAgendaItem(index, true));
+
+      const editButton = document.createElement("button");
+      editButton.type = "button";
+      editButton.className = "agenda-edit";
+      editButton.textContent = "Edit";
+      editButton.setAttribute("aria-label", `Edit ${item.title || "Untitled"}`);
+      editButton.addEventListener("click", () => openAgendaEditor(index));
+
+      itemElement.append(selectButton, editButton);
+      els.agendaList.append(itemElement);
     });
   }
 
@@ -668,6 +796,13 @@
   }
 
   function handleKeydown(event) {
+    if (!els.agendaEditor.hidden) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeAgendaEditor();
+      }
+      return;
+    }
     const target = event.target;
     const tagName = target && target.tagName;
     if (["INPUT", "TEXTAREA", "SELECT"].includes(tagName) || (target && target.isContentEditable)) {
@@ -737,6 +872,8 @@
     els.openSettings.addEventListener("click", openSettings);
     els.closeSettings.addEventListener("click", closeSettings);
     els.closePresenter.addEventListener("click", closePresenter);
+    els.agendaEditForm.addEventListener("submit", saveAgendaItem);
+    els.btnCancelAgendaEdit.addEventListener("click", closeAgendaEditor);
     els.inputMinutes.addEventListener("change", setTimerFromInputs);
     els.inputSeconds.addEventListener("change", setTimerFromInputs);
     els.btnStart.addEventListener("click", startTimer);
