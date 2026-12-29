@@ -22,7 +22,7 @@
       remainingSeconds: 300,
       running: false,
       status: "Ready",
-      autoAdvance: true,
+      overtime: false,
       endsAt: null,
     },
     settings: {
@@ -36,6 +36,7 @@
   let clockInterval = null;
   let timerInterval = null;
   let audioContext = null;
+  let agendaEditIndex = null;
 
   function byId(id) {
     return document.getElementById(id);
@@ -52,6 +53,7 @@
     els.clockDate = byId("clock-date");
     els.countdownStatus = byId("countdown-status");
     els.countdownDisplay = byId("countdown-display");
+    els.btnNextSpeaker = byId("btn-next-speaker");
     els.upNext = byId("up-next");
     els.upNextTitle = byId("up-next-title");
     els.upNextSpeaker = byId("up-next-speaker");
@@ -66,11 +68,17 @@
     els.btnPause = byId("btn-pause");
     els.btnReset = byId("btn-reset");
     els.btnStop = byId("btn-stop");
-    els.autoAdvance = byId("auto-advance");
     els.agendaFile = byId("agenda-file");
     els.btnLoadSample = byId("btn-load-sample");
     els.btnClearAgenda = byId("btn-clear-agenda");
     els.agendaSummary = byId("agenda-summary");
+    els.agendaEditor = byId("agenda-editor");
+    els.agendaEditForm = byId("agenda-edit-form");
+    els.agendaEditTitle = byId("edit-agenda-title");
+    els.agendaEditSpeaker = byId("edit-agenda-speaker");
+    els.agendaEditTime = byId("edit-agenda-time");
+    els.agendaEditDuration = byId("edit-agenda-duration");
+    els.btnCancelAgendaEdit = byId("btn-cancel-agenda-edit");
     els.colorText = byId("color-text");
     els.colorBg = byId("color-bg");
     els.showUpNext = byId("show-up-next");
@@ -127,15 +135,73 @@
     return `${match[1].padStart(2, "0")}:${match[2]}`;
   }
 
+  function formatAgendaTime(value) {
+    const seconds = timeToSeconds(value);
+    return seconds === null ? formatTime(value) : secondsToTime(seconds);
+  }
+
+  function timeToSeconds(value) {
+    if (value instanceof Date && !Number.isNaN(value.getTime())) {
+      return value.getHours() * 3600 + value.getMinutes() * 60 + value.getSeconds();
+    }
+    const match = String(value ?? "").trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+    if (!match) {
+      return null;
+    }
+    const hours = Number(match[1]);
+    const minutes = Number(match[2]);
+    const seconds = Number(match[3] || 0);
+    if (hours > 23 || minutes > 59 || seconds > 59) {
+      return null;
+    }
+    return hours * 3600 + minutes * 60 + seconds;
+  }
+
+  function secondsToTime(totalSeconds) {
+    const normalized = ((Math.round(totalSeconds) % 86400) + 86400) % 86400;
+    const hours = Math.floor(normalized / 3600);
+    const minutes = Math.floor((normalized % 3600) / 60);
+    const seconds = normalized % 60;
+    const base = `${pad(hours)}:${pad(minutes)}`;
+    return seconds ? `${base}:${pad(seconds)}` : base;
+  }
+
+  function addSecondsToTime(value, seconds) {
+    const start = timeToSeconds(value);
+    const duration = Number(seconds);
+    if (start === null || !Number.isFinite(duration)) {
+      return "";
+    }
+    return secondsToTime(start + duration);
+  }
+
+  function getAgendaEndTime(item) {
+    return addSecondsToTime(item.time, (parseDuration(item.duration) || 0) * 60);
+  }
+
+  function recalculateAgendaTimes(startIndex) {
+    const firstItem = state.agenda[startIndex];
+    let nextStart = firstItem ? timeToSeconds(firstItem.time) : null;
+    if (nextStart === null) {
+      return false;
+    }
+    for (let index = startIndex; index < state.agenda.length; index += 1) {
+      const item = state.agenda[index];
+      item.time = secondsToTime(nextStart);
+      nextStart += (parseDuration(item.duration) || 0) * 60;
+    }
+    return true;
+  }
+
   function normaliseTime(value) {
     if (value instanceof Date && !Number.isNaN(value.getTime())) {
-      return formatTime(value);
+      return formatAgendaTime(value);
     }
     if (typeof value === "number" && Number.isFinite(value) && value >= 0 && value < 1) {
-      const totalMinutes = Math.round(value * 24 * 60) % (24 * 60);
-      return `${pad(Math.floor(totalMinutes / 60))}:${pad(totalMinutes % 60)}`;
+      const totalSeconds = Math.round(value * 24 * 60 * 60) % 86400;
+      return secondsToTime(totalSeconds);
     }
-    return formatTime(value);
+    return formatAgendaTime(value);
   }
 
   function parseDuration(value) {
@@ -164,7 +230,7 @@
     return items
       .filter((item) => item && typeof item === "object")
       .map((item) => ({
-        time: formatTime(item.time),
+        time: formatAgendaTime(item.time),
         title: String(item.title || "Untitled"),
         speaker: String(item.speaker || ""),
         duration: parseDuration(item.duration),
@@ -225,7 +291,6 @@
       currentIndex: state.currentIndex,
       timer: {
         totalSeconds: state.timer.totalSeconds,
-        autoAdvance: state.timer.autoAdvance,
       },
       settings: state.settings,
     };
@@ -259,9 +324,6 @@
           state.timer.totalSeconds = Math.round(totalSeconds);
           state.timer.remainingSeconds = state.timer.totalSeconds;
         }
-        if (typeof data.timer.autoAdvance === "boolean") {
-          state.timer.autoAdvance = data.timer.autoAdvance;
-        }
       }
       if (data.settings) {
         if (/^#[0-9a-f]{6}$/i.test(data.settings.textColor || "")) {
@@ -287,13 +349,16 @@
 
   function renderTimer() {
     const remaining = state.timer.remainingSeconds;
-    const warning = remaining <= 300 && remaining > 60;
-    const danger = remaining <= 60;
-    els.countdownDisplay.textContent = formatSeconds(remaining);
-    els.presenterCountdown.textContent = formatSeconds(remaining);
+    const overtime = state.timer.overtime || remaining < 0;
+    const warning = !overtime && remaining <= 300 && remaining > 60;
+    const danger = !overtime && remaining <= 60;
+    const display = `${overtime ? "+" : ""}${formatSeconds(Math.abs(remaining))}`;
+    els.countdownDisplay.textContent = display;
+    els.presenterCountdown.textContent = display;
     [els.countdownDisplay, els.presenterCountdown].forEach((element) => {
-      element.classList.toggle("warn", warning && !danger);
+      element.classList.toggle("warn", warning);
       element.classList.toggle("danger", danger);
+      element.classList.toggle("overtime", overtime);
     });
     els.btnStart.disabled = state.timer.running;
     els.btnPause.disabled = !state.timer.running;
@@ -315,24 +380,25 @@
     if (!state.timer.running || !state.timer.endsAt) {
       return;
     }
-    state.timer.remainingSeconds = Math.max(0, Math.ceil((state.timer.endsAt - Date.now()) / 1000));
+    state.timer.remainingSeconds = Math.ceil((state.timer.endsAt - Date.now()) / 1000);
   }
 
   function startTimer() {
     if (state.timer.running) {
       return;
     }
-    if (state.timer.totalSeconds <= 0) {
+    state.timer.overtime = state.timer.overtime || state.timer.remainingSeconds < 0;
+    if (state.timer.totalSeconds <= 0 && !state.timer.overtime) {
       setTimerStatus("Set a duration");
       renderTimer();
       return;
     }
-    if (state.timer.remainingSeconds <= 0) {
+    if (state.timer.remainingSeconds === 0 && !state.timer.overtime) {
       state.timer.remainingSeconds = state.timer.totalSeconds;
     }
     state.timer.running = true;
     state.timer.endsAt = Date.now() + state.timer.remainingSeconds * 1000;
-    setTimerStatus("Running");
+    setTimerStatus(state.timer.overtime ? "Overtime" : "Running");
     stopTimerInterval();
     timerInterval = window.setInterval(tickTimer, 250);
     renderTimer();
@@ -343,10 +409,14 @@
       return;
     }
     updateRemainingFromClock();
+    if (state.timer.remainingSeconds <= 0 && !state.timer.overtime) {
+      state.timer.overtime = true;
+      playAlarm();
+    }
     state.timer.running = false;
     state.timer.endsAt = null;
     stopTimerInterval();
-    setTimerStatus("Paused");
+    setTimerStatus(state.timer.overtime ? "Overtime paused" : "Paused");
     renderTimer();
   }
 
@@ -355,6 +425,7 @@
     state.timer.endsAt = null;
     stopTimerInterval();
     state.timer.remainingSeconds = state.timer.totalSeconds;
+    state.timer.overtime = false;
     setTimerStatus("Ready");
     renderTimer();
   }
@@ -372,26 +443,12 @@
       return;
     }
     updateRemainingFromClock();
-    if (state.timer.remainingSeconds <= 0) {
-      finishTimer();
-      return;
+    if (!state.timer.overtime && state.timer.remainingSeconds <= 0) {
+      state.timer.overtime = true;
+      setTimerStatus("Overtime");
+      playAlarm();
     }
     renderTimer();
-  }
-
-  function finishTimer() {
-    state.timer.running = false;
-    state.timer.endsAt = null;
-    stopTimerInterval();
-    state.timer.remainingSeconds = 0;
-    setTimerStatus("Time's up");
-    renderTimer();
-    playAlarm();
-    if (state.timer.autoAdvance && state.currentIndex < state.agenda.length - 1) {
-      selectAgendaItem(state.currentIndex + 1, true);
-      setTimerStatus(state.timer.remainingSeconds > 0 ? "Next ready" : "Time's up");
-      renderTimer();
-    }
   }
 
   function playAlarm() {
@@ -436,6 +493,7 @@
     state.timer.remainingSeconds = totalSeconds;
     state.timer.running = false;
     state.timer.endsAt = null;
+    state.timer.overtime = false;
     stopTimerInterval();
     syncTimerInputs();
     setTimerStatus("Ready");
@@ -457,6 +515,84 @@
     saveState();
   }
 
+  function goToNextSpeaker() {
+    const nextIndex = state.currentIndex + 1;
+    const nextItem = state.agenda[nextIndex];
+    if (!nextItem) {
+      return;
+    }
+    stopTimer();
+    nextItem.time = secondsToTime(timeToSeconds(new Date()));
+    recalculateAgendaTimes(nextIndex);
+    selectAgendaItem(nextIndex, true);
+    if (nextItem.duration) {
+      startTimer();
+    }
+    els.agendaSummary.textContent = `Next speaker started at ${formatAgendaTime(nextItem.time)}. Agenda recalculated.`;
+    saveState();
+  }
+
+  function openAgendaEditor(index) {
+    const item = state.agenda[index];
+    if (!item) {
+      return;
+    }
+    agendaEditIndex = index;
+    const previousItem = state.agenda[index - 1];
+    els.agendaEditTitle.value = item.title || "";
+    els.agendaEditSpeaker.value = item.speaker || "";
+    els.agendaEditTime.value = item.time || (previousItem ? getAgendaEndTime(previousItem) : "");
+    els.agendaEditDuration.value = item.duration ?? "";
+    els.agendaEditor.hidden = false;
+    els.agendaEditTitle.focus();
+  }
+
+  function closeAgendaEditor() {
+    els.agendaEditor.hidden = true;
+    agendaEditIndex = null;
+  }
+
+  function saveAgendaItem(event) {
+    event.preventDefault();
+    if (agendaEditIndex === null) {
+      return;
+    }
+    const item = state.agenda[agendaEditIndex];
+    if (!item) {
+      closeAgendaEditor();
+      return;
+    }
+    const title = els.agendaEditTitle.value.trim();
+    const speaker = els.agendaEditSpeaker.value.trim();
+    const start = normaliseTime(els.agendaEditTime.value);
+    const duration = parseDuration(els.agendaEditDuration.value);
+    if (!title || timeToSeconds(start) === null || !duration) {
+      window.alert("Enter a title, a valid start time, and a duration greater than zero.");
+      return;
+    }
+    const previousStart = item.time;
+    const previousDuration = item.duration;
+    item.title = title;
+    item.speaker = speaker;
+    item.time = start;
+    item.duration = duration;
+    const scheduleChanged = previousStart !== start || previousDuration !== duration;
+    if (scheduleChanged) {
+      recalculateAgendaTimes(agendaEditIndex);
+    }
+    if (agendaEditIndex === state.currentIndex && previousDuration !== duration) {
+      loadCurrentItemDuration();
+    }
+    renderAgenda();
+    updateUpNext();
+    updatePresenter();
+    els.agendaSummary.textContent = scheduleChanged
+      ? `Updated agenda item ${agendaEditIndex + 1}. Later start and end times recalculated.`
+      : `Updated agenda item ${agendaEditIndex + 1}.`;
+    closeAgendaEditor();
+    saveState();
+  }
+
   function renderAgenda() {
     els.agendaList.replaceChildren();
     if (state.agenda.length === 0) {
@@ -468,22 +604,27 @@
     }
 
     state.agenda.forEach((item, index) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "agenda-item";
+      const itemElement = document.createElement("div");
+      itemElement.className = "agenda-item";
       if (index < state.currentIndex) {
-        button.classList.add("completed");
+        itemElement.classList.add("completed");
       }
       if (index === state.currentIndex) {
-        button.classList.add("current");
+        itemElement.classList.add("current");
       }
       if (index === state.currentIndex + 1) {
-        button.classList.add("next");
+        itemElement.classList.add("next");
       }
+
+      const selectButton = document.createElement("button");
+      selectButton.type = "button";
+      selectButton.className = "agenda-select";
 
       const time = document.createElement("span");
       time.className = "ag-time";
-      time.textContent = formatTime(item.time) || "—";
+      const start = formatAgendaTime(item.time);
+      const end = getAgendaEndTime(item);
+      time.textContent = start && end ? `${start}–${end}` : start || "—";
 
       const body = document.createElement("span");
       body.className = "ag-body";
@@ -499,14 +640,24 @@
       duration.className = "ag-duration";
       duration.textContent = formatDuration(item.duration);
 
-      button.append(time, body, duration);
-      button.addEventListener("click", () => selectAgendaItem(index, true));
-      els.agendaList.append(button);
+      selectButton.append(time, body, duration);
+      selectButton.addEventListener("click", () => selectAgendaItem(index, true));
+
+      const editButton = document.createElement("button");
+      editButton.type = "button";
+      editButton.className = "agenda-edit";
+      editButton.textContent = "Edit";
+      editButton.setAttribute("aria-label", `Edit ${item.title || "Untitled"}`);
+      editButton.addEventListener("click", () => openAgendaEditor(index));
+
+      itemElement.append(selectButton, editButton);
+      els.agendaList.append(itemElement);
     });
   }
 
   function updateUpNext() {
     const nextItem = state.agenda[state.currentIndex + 1];
+    els.btnNextSpeaker.hidden = !nextItem;
     const visible = state.settings.showUpNext && state.mode === "countdown" && Boolean(nextItem);
     els.upNext.hidden = !visible;
     els.modes.countdown.classList.toggle("has-up-next", visible);
@@ -515,7 +666,7 @@
     }
     els.upNextTitle.textContent = nextItem.title || "Untitled";
     els.upNextSpeaker.textContent = nextItem.speaker ? `· ${nextItem.speaker}` : "";
-    const time = formatTime(nextItem.time);
+    const time = formatAgendaTime(nextItem.time);
     els.upNextTime.textContent = time ? `· ${time}` : "";
   }
 
@@ -524,10 +675,10 @@
     const next = state.agenda[state.currentIndex + 1];
     els.presenterCurrentTitle.textContent = current ? current.title || "Untitled" : "—";
     els.presenterCurrentSpeaker.textContent = current ? current.speaker || "" : "";
-    els.presenterCurrentTime.textContent = current ? formatTime(current.time) : "";
+    els.presenterCurrentTime.textContent = current ? formatAgendaTime(current.time) : "";
     els.presenterNextTitle.textContent = next ? next.title || "Untitled" : "—";
     els.presenterNextSpeaker.textContent = next ? next.speaker || "" : "";
-    els.presenterNextTime.textContent = next ? formatTime(next.time) : "";
+    els.presenterNextTime.textContent = next ? formatAgendaTime(next.time) : "";
   }
 
   function setMode(mode) {
@@ -603,6 +754,7 @@
     state.timer.remainingSeconds = state.timer.totalSeconds;
     state.timer.running = false;
     state.timer.endsAt = null;
+    state.timer.overtime = false;
     stopTimerInterval();
     syncTimerInputs();
     setTimerStatus("Ready");
@@ -669,6 +821,13 @@
   }
 
   function handleKeydown(event) {
+    if (!els.agendaEditor.hidden) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeAgendaEditor();
+      }
+      return;
+    }
     const target = event.target;
     const tagName = target && target.tagName;
     if (["INPUT", "TEXTAREA", "SELECT"].includes(tagName) || (target && target.isContentEditable)) {
@@ -738,16 +897,15 @@
     els.openSettings.addEventListener("click", openSettings);
     els.closeSettings.addEventListener("click", closeSettings);
     els.closePresenter.addEventListener("click", closePresenter);
+    els.agendaEditForm.addEventListener("submit", saveAgendaItem);
+    els.btnCancelAgendaEdit.addEventListener("click", closeAgendaEditor);
     els.inputMinutes.addEventListener("change", setTimerFromInputs);
     els.inputSeconds.addEventListener("change", setTimerFromInputs);
     els.btnStart.addEventListener("click", startTimer);
     els.btnPause.addEventListener("click", pauseTimer);
     els.btnReset.addEventListener("click", resetTimer);
     els.btnStop.addEventListener("click", stopTimer);
-    els.autoAdvance.addEventListener("change", () => {
-      state.timer.autoAdvance = els.autoAdvance.checked;
-      saveState();
-    });
+    els.btnNextSpeaker.addEventListener("click", goToNextSpeaker);
     els.agendaFile.addEventListener("change", (event) => {
       const file = event.target.files && event.target.files[0];
       event.target.value = "";
@@ -793,7 +951,6 @@
     cacheElements();
     loadState();
     syncTimerInputs();
-    els.autoAdvance.checked = state.timer.autoAdvance;
     els.colorText.value = state.settings.textColor;
     els.colorBg.value = state.settings.bgColor;
     els.showUpNext.checked = state.settings.showUpNext;
