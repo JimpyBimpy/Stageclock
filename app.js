@@ -1,0 +1,814 @@
+(() => {
+  "use strict";
+
+  const STORAGE_KEY = "stageclock-state-v1";
+  const MODES = new Set(["time", "countdown", "agenda"]);
+  const SAMPLE_ROWS = [
+    ["Time", "Title", "Speaker", "Duration"],
+    ["09:00", "Welcome & Opening", "Jane Doe", 10],
+    ["09:10", "Keynote: The Future of Stagecraft", "John Smith", 45],
+    ["10:00", "Lighting Design Basics", "Alice Lee", 30],
+    ["10:30", "Coffee Break", "", 15],
+    ["10:45", "Sound Engineering Panel", "Bob Chen", 60],
+    ["11:45", "Closing Remarks", "Jane Doe", 10],
+  ];
+
+  const state = {
+    mode: "time",
+    agenda: [],
+    currentIndex: -1,
+    timer: {
+      totalSeconds: 300,
+      remainingSeconds: 300,
+      running: false,
+      status: "Ready",
+      autoAdvance: true,
+      endsAt: null,
+    },
+    settings: {
+      textColor: "#ffffff",
+      bgColor: "#000000",
+      showUpNext: true,
+    },
+  };
+
+  const els = {};
+  let clockInterval = null;
+  let timerInterval = null;
+  let audioContext = null;
+
+  function byId(id) {
+    return document.getElementById(id);
+  }
+
+  function cacheElements() {
+    els.modes = {
+      time: byId("mode-time"),
+      countdown: byId("mode-countdown"),
+      agenda: byId("mode-agenda"),
+    };
+    els.modeButtons = Array.from(document.querySelectorAll("[data-modebtn]"));
+    els.clockTime = byId("clock-time");
+    els.clockDate = byId("clock-date");
+    els.countdownStatus = byId("countdown-status");
+    els.countdownDisplay = byId("countdown-display");
+    els.upNext = byId("up-next");
+    els.upNextTitle = byId("up-next-title");
+    els.upNextSpeaker = byId("up-next-speaker");
+    els.upNextTime = byId("up-next-time");
+    els.agendaList = byId("agenda-list");
+    els.settingsPanel = byId("settings-panel");
+    els.openSettings = byId("open-settings");
+    els.closeSettings = byId("close-settings");
+    els.inputMinutes = byId("input-minutes");
+    els.inputSeconds = byId("input-seconds");
+    els.btnStart = byId("btn-start");
+    els.btnPause = byId("btn-pause");
+    els.btnReset = byId("btn-reset");
+    els.btnStop = byId("btn-stop");
+    els.autoAdvance = byId("auto-advance");
+    els.agendaFile = byId("agenda-file");
+    els.btnLoadSample = byId("btn-load-sample");
+    els.btnClearAgenda = byId("btn-clear-agenda");
+    els.agendaSummary = byId("agenda-summary");
+    els.colorText = byId("color-text");
+    els.colorBg = byId("color-bg");
+    els.showUpNext = byId("show-up-next");
+    els.btnFullscreen = byId("btn-fullscreen");
+    els.btnPresenter = byId("btn-presenter");
+    els.presenterOverlay = byId("presenter-overlay");
+    els.closePresenter = byId("close-presenter");
+    els.presenterCurrentTitle = byId("presenter-current-title");
+    els.presenterCurrentSpeaker = byId("presenter-current-speaker");
+    els.presenterCurrentTime = byId("presenter-current-time");
+    els.presenterNextTitle = byId("presenter-next-title");
+    els.presenterNextSpeaker = byId("presenter-next-speaker");
+    els.presenterNextTime = byId("presenter-next-time");
+    els.presenterCountdown = byId("presenter-countdown");
+    els.presenterStatus = byId("presenter-status");
+  }
+
+  function pad(value) {
+    return String(value).padStart(2, "0");
+  }
+
+  function formatClock(date) {
+    return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  }
+
+  function formatDate(date) {
+    return date.toLocaleDateString(undefined, {
+      weekday: "long",
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+  }
+
+  function formatSeconds(totalSeconds) {
+    const safeSeconds = Math.max(0, Math.floor(totalSeconds));
+    const minutes = Math.floor(safeSeconds / 60);
+    const seconds = safeSeconds % 60;
+    return `${pad(minutes)}:${pad(seconds)}`;
+  }
+
+  function formatTime(value) {
+    if (value instanceof Date && !Number.isNaN(value.getTime())) {
+      return `${pad(value.getHours())}:${pad(value.getMinutes())}`;
+    }
+    if (value === null || value === undefined || value === "") {
+      return "";
+    }
+    const text = String(value).trim();
+    const match = text.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+    if (!match) {
+      return text;
+    }
+    return `${match[1].padStart(2, "0")}:${match[2]}`;
+  }
+
+  function normaliseTime(value) {
+    if (value instanceof Date && !Number.isNaN(value.getTime())) {
+      return formatTime(value);
+    }
+    if (typeof value === "number" && Number.isFinite(value) && value >= 0 && value < 1) {
+      const totalMinutes = Math.round(value * 24 * 60) % (24 * 60);
+      return `${pad(Math.floor(totalMinutes / 60))}:${pad(totalMinutes % 60)}`;
+    }
+    return formatTime(value);
+  }
+
+  function parseDuration(value) {
+    if (typeof value === "number" && Number.isFinite(value)) {
+      return value > 0 ? value : null;
+    }
+    const match = String(value ?? "").match(/\d+(?:[.,]\d+)?/);
+    if (!match) {
+      return null;
+    }
+    const parsed = Number(match[0].replace(",", "."));
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  }
+
+  function formatDuration(value) {
+    if (value === null || value === undefined || value === "") {
+      return "";
+    }
+    return `${value} min`;
+  }
+
+  function normaliseAgenda(items) {
+    if (!Array.isArray(items)) {
+      return [];
+    }
+    return items
+      .filter((item) => item && typeof item === "object")
+      .map((item) => ({
+        time: formatTime(item.time),
+        title: String(item.title || "Untitled"),
+        speaker: String(item.speaker || ""),
+        duration: parseDuration(item.duration),
+      }));
+  }
+
+  function findColumn(header, names) {
+    for (const name of names) {
+      const index = header.indexOf(name);
+      if (index !== -1) {
+        return index;
+      }
+    }
+    for (const name of names) {
+      const index = header.findIndex((cell) => cell.includes(name));
+      if (index !== -1) {
+        return index;
+      }
+    }
+    return -1;
+  }
+
+  function parseAgendaRows(rows) {
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return [];
+    }
+    const header = rows[0].map((cell) => String(cell ?? "").trim().toLowerCase());
+    const timeColumn = findColumn(header, ["time", "start time", "starttime", "start"]);
+    const titleColumn = findColumn(header, ["title", "item", "name", "session", "topic"]);
+    const speakerColumn = findColumn(header, ["speaker", "presenter", "host", "by"]);
+    const durationColumn = findColumn(header, ["duration", "length", "mins", "minutes"]);
+    const items = [];
+
+    for (let rowIndex = 1; rowIndex < rows.length; rowIndex += 1) {
+      const row = rows[rowIndex];
+      if (!Array.isArray(row) || row.every((cell) => String(cell ?? "").trim() === "")) {
+        continue;
+      }
+      const rawTitle = titleColumn === -1 ? "" : row[titleColumn];
+      const title = String(rawTitle ?? "").trim();
+      if (!title && timeColumn === -1) {
+        continue;
+      }
+      items.push({
+        time: timeColumn === -1 ? "" : normaliseTime(row[timeColumn]),
+        title: title || "Untitled",
+        speaker: speakerColumn === -1 ? "" : String(row[speakerColumn] ?? "").trim(),
+        duration: durationColumn === -1 ? null : parseDuration(row[durationColumn]),
+      });
+    }
+    return items;
+  }
+
+  function saveState() {
+    const payload = {
+      mode: state.mode,
+      agenda: state.agenda,
+      currentIndex: state.currentIndex,
+      timer: {
+        totalSeconds: state.timer.totalSeconds,
+        autoAdvance: state.timer.autoAdvance,
+      },
+      settings: state.settings,
+    };
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      return;
+    }
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) {
+        return;
+      }
+      const data = JSON.parse(raw);
+      if (MODES.has(data.mode)) {
+        state.mode = data.mode;
+      }
+      if (Array.isArray(data.agenda)) {
+        state.agenda = normaliseAgenda(data.agenda);
+      }
+      if (Number.isInteger(data.currentIndex)) {
+        const maximumIndex = state.agenda.length - 1;
+        state.currentIndex = Math.max(-1, Math.min(data.currentIndex, maximumIndex));
+      }
+      if (data.timer) {
+        const totalSeconds = Number(data.timer.totalSeconds);
+        if (Number.isFinite(totalSeconds) && totalSeconds >= 0) {
+          state.timer.totalSeconds = Math.round(totalSeconds);
+          state.timer.remainingSeconds = state.timer.totalSeconds;
+        }
+        if (typeof data.timer.autoAdvance === "boolean") {
+          state.timer.autoAdvance = data.timer.autoAdvance;
+        }
+      }
+      if (data.settings) {
+        if (/^#[0-9a-f]{6}$/i.test(data.settings.textColor || "")) {
+          state.settings.textColor = data.settings.textColor;
+        }
+        if (/^#[0-9a-f]{6}$/i.test(data.settings.bgColor || "")) {
+          state.settings.bgColor = data.settings.bgColor;
+        }
+        if (typeof data.settings.showUpNext === "boolean") {
+          state.settings.showUpNext = data.settings.showUpNext;
+        }
+      }
+    } catch {
+      return;
+    }
+  }
+
+  function setTimerStatus(status) {
+    state.timer.status = status;
+    els.countdownStatus.textContent = status;
+    els.presenterStatus.textContent = status;
+  }
+
+  function renderTimer() {
+    const remaining = state.timer.remainingSeconds;
+    const warning = remaining <= 300 && remaining > 60;
+    const danger = remaining <= 60;
+    els.countdownDisplay.textContent = formatSeconds(remaining);
+    els.presenterCountdown.textContent = formatSeconds(remaining);
+    [els.countdownDisplay, els.presenterCountdown].forEach((element) => {
+      element.classList.toggle("warn", warning && !danger);
+      element.classList.toggle("danger", danger);
+    });
+    els.btnStart.disabled = state.timer.running;
+    els.btnPause.disabled = !state.timer.running;
+  }
+
+  function syncTimerInputs() {
+    els.inputMinutes.value = String(Math.floor(state.timer.totalSeconds / 60));
+    els.inputSeconds.value = String(state.timer.totalSeconds % 60);
+  }
+
+  function stopTimerInterval() {
+    if (timerInterval !== null) {
+      window.clearInterval(timerInterval);
+      timerInterval = null;
+    }
+  }
+
+  function updateRemainingFromClock() {
+    if (!state.timer.running || !state.timer.endsAt) {
+      return;
+    }
+    state.timer.remainingSeconds = Math.max(0, Math.ceil((state.timer.endsAt - Date.now()) / 1000));
+  }
+
+  function startTimer() {
+    if (state.timer.running) {
+      return;
+    }
+    if (state.timer.totalSeconds <= 0) {
+      setTimerStatus("Set a duration");
+      renderTimer();
+      return;
+    }
+    if (state.timer.remainingSeconds <= 0) {
+      state.timer.remainingSeconds = state.timer.totalSeconds;
+    }
+    state.timer.running = true;
+    state.timer.endsAt = Date.now() + state.timer.remainingSeconds * 1000;
+    setTimerStatus("Running");
+    stopTimerInterval();
+    timerInterval = window.setInterval(tickTimer, 250);
+    renderTimer();
+  }
+
+  function pauseTimer() {
+    if (!state.timer.running) {
+      return;
+    }
+    updateRemainingFromClock();
+    state.timer.running = false;
+    state.timer.endsAt = null;
+    stopTimerInterval();
+    setTimerStatus("Paused");
+    renderTimer();
+  }
+
+  function resetTimer() {
+    state.timer.running = false;
+    state.timer.endsAt = null;
+    stopTimerInterval();
+    state.timer.remainingSeconds = state.timer.totalSeconds;
+    setTimerStatus("Ready");
+    renderTimer();
+  }
+
+  function stopTimer() {
+    state.timer.running = false;
+    state.timer.endsAt = null;
+    stopTimerInterval();
+    setTimerStatus("Stopped");
+    renderTimer();
+  }
+
+  function tickTimer() {
+    if (!state.timer.running) {
+      return;
+    }
+    updateRemainingFromClock();
+    if (state.timer.remainingSeconds <= 0) {
+      finishTimer();
+      return;
+    }
+    renderTimer();
+  }
+
+  function finishTimer() {
+    state.timer.running = false;
+    state.timer.endsAt = null;
+    stopTimerInterval();
+    state.timer.remainingSeconds = 0;
+    setTimerStatus("Time's up");
+    renderTimer();
+    playAlarm();
+    if (state.timer.autoAdvance && state.currentIndex < state.agenda.length - 1) {
+      selectAgendaItem(state.currentIndex + 1, true);
+      setTimerStatus(state.timer.remainingSeconds > 0 ? "Next ready" : "Time's up");
+      renderTimer();
+    }
+  }
+
+  function playAlarm() {
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) {
+        return;
+      }
+      if (!audioContext) {
+        audioContext = new AudioContextClass();
+      }
+      if (audioContext.state === "suspended") {
+        audioContext.resume();
+      }
+      const now = audioContext.currentTime;
+      for (let index = 0; index < 3; index += 1) {
+        const oscillator = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        const start = now + index * 0.5;
+        oscillator.type = "sine";
+        oscillator.frequency.value = 880;
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.3, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.35);
+        oscillator.connect(gain);
+        gain.connect(audioContext.destination);
+        oscillator.start(start);
+        oscillator.stop(start + 0.4);
+      }
+    } catch {
+      return;
+    }
+  }
+
+  function loadCurrentItemDuration() {
+    const item = state.agenda[state.currentIndex];
+    if (!item || !item.duration) {
+      return;
+    }
+    const totalSeconds = Math.max(0, Math.round(item.duration * 60));
+    state.timer.totalSeconds = totalSeconds;
+    state.timer.remainingSeconds = totalSeconds;
+    state.timer.running = false;
+    state.timer.endsAt = null;
+    stopTimerInterval();
+    syncTimerInputs();
+    setTimerStatus("Ready");
+    renderTimer();
+    saveState();
+  }
+
+  function selectAgendaItem(index, loadDuration = false) {
+    if (index < -1 || index >= state.agenda.length) {
+      return;
+    }
+    state.currentIndex = index;
+    if (loadDuration) {
+      loadCurrentItemDuration();
+    }
+    renderAgenda();
+    updateUpNext();
+    updatePresenter();
+    saveState();
+  }
+
+  function renderAgenda() {
+    els.agendaList.replaceChildren();
+    if (state.agenda.length === 0) {
+      const message = document.createElement("p");
+      message.className = "hint";
+      message.textContent = "No agenda loaded. Open settings to import an Excel/CSV file.";
+      els.agendaList.append(message);
+      return;
+    }
+
+    state.agenda.forEach((item, index) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "agenda-item";
+      if (index < state.currentIndex) {
+        button.classList.add("completed");
+      }
+      if (index === state.currentIndex) {
+        button.classList.add("current");
+      }
+      if (index === state.currentIndex + 1) {
+        button.classList.add("next");
+      }
+
+      const time = document.createElement("span");
+      time.className = "ag-time";
+      time.textContent = formatTime(item.time) || "—";
+
+      const body = document.createElement("span");
+      body.className = "ag-body";
+      const title = document.createElement("span");
+      title.className = "ag-title";
+      title.textContent = item.title || "Untitled";
+      const speaker = document.createElement("span");
+      speaker.className = "ag-speaker";
+      speaker.textContent = item.speaker || "";
+      body.append(title, speaker);
+
+      const duration = document.createElement("span");
+      duration.className = "ag-duration";
+      duration.textContent = formatDuration(item.duration);
+
+      button.append(time, body, duration);
+      button.addEventListener("click", () => selectAgendaItem(index, true));
+      els.agendaList.append(button);
+    });
+  }
+
+  function updateUpNext() {
+    const nextItem = state.agenda[state.currentIndex + 1];
+    const visible = state.settings.showUpNext && state.mode === "countdown" && Boolean(nextItem);
+    els.upNext.hidden = !visible;
+    if (!visible) {
+      return;
+    }
+    els.upNextTitle.textContent = nextItem.title || "Untitled";
+    els.upNextSpeaker.textContent = nextItem.speaker ? `· ${nextItem.speaker}` : "";
+    const time = formatTime(nextItem.time);
+    els.upNextTime.textContent = time ? `· ${time}` : "";
+  }
+
+  function updatePresenter() {
+    const current = state.agenda[state.currentIndex];
+    const next = state.agenda[state.currentIndex + 1];
+    els.presenterCurrentTitle.textContent = current ? current.title || "Untitled" : "—";
+    els.presenterCurrentSpeaker.textContent = current ? current.speaker || "" : "";
+    els.presenterCurrentTime.textContent = current ? formatTime(current.time) : "";
+    els.presenterNextTitle.textContent = next ? next.title || "Untitled" : "—";
+    els.presenterNextSpeaker.textContent = next ? next.speaker || "" : "";
+    els.presenterNextTime.textContent = next ? formatTime(next.time) : "";
+  }
+
+  function setMode(mode) {
+    if (!MODES.has(mode)) {
+      return;
+    }
+    state.mode = mode;
+    Object.entries(els.modes).forEach(([key, element]) => {
+      element.hidden = key !== mode;
+    });
+    els.modeButtons.forEach((button) => {
+      const active = button.dataset.modebtn === mode;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+    if (mode === "agenda") {
+      renderAgenda();
+    }
+    if (mode === "countdown") {
+      updateUpNext();
+    }
+    saveState();
+  }
+
+  function applyAppearance() {
+    document.documentElement.style.setProperty("--text-color", state.settings.textColor);
+    document.documentElement.style.setProperty("--bg-color", state.settings.bgColor);
+  }
+
+  function openSettings() {
+    els.settingsPanel.hidden = false;
+    document.body.classList.add("settings-open");
+  }
+
+  function closeSettings() {
+    els.settingsPanel.hidden = true;
+    document.body.classList.remove("settings-open");
+  }
+
+  function openPresenter() {
+    updatePresenter();
+    renderTimer();
+    els.presenterOverlay.hidden = false;
+  }
+
+  function closePresenter() {
+    els.presenterOverlay.hidden = true;
+  }
+
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+      const request = document.documentElement.requestFullscreen;
+      if (request) {
+        const result = request.call(document.documentElement);
+        if (result && typeof result.catch === "function") {
+          result.catch(() => {});
+        }
+      }
+      return;
+    }
+    if (document.exitFullscreen) {
+      const result = document.exitFullscreen();
+      if (result && typeof result.catch === "function") {
+        result.catch(() => {});
+      }
+    }
+  }
+
+  function setTimerFromInputs() {
+    const minutes = Math.max(0, Math.min(999, Number.parseInt(els.inputMinutes.value, 10) || 0));
+    const seconds = Math.max(0, Math.min(59, Number.parseInt(els.inputSeconds.value, 10) || 0));
+    state.timer.totalSeconds = minutes * 60 + seconds;
+    state.timer.remainingSeconds = state.timer.totalSeconds;
+    state.timer.running = false;
+    state.timer.endsAt = null;
+    stopTimerInterval();
+    syncTimerInputs();
+    setTimerStatus("Ready");
+    renderTimer();
+    saveState();
+  }
+
+  function handleAgendaFile(file) {
+    if (!file) {
+      return;
+    }
+    if (typeof window.XLSX === "undefined") {
+      window.alert("The Excel parser is still loading. Please try again in a moment.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const data = new Uint8Array(event.target.result);
+        const workbook = window.XLSX.read(data, { type: "array", cellDates: true });
+        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+        const rows = window.XLSX.utils.sheet_to_json(firstSheet, { header: 1, blankrows: false });
+        const items = parseAgendaRows(rows);
+        if (items.length === 0) {
+          window.alert("No agenda rows found. Ensure columns include Time, Title, Speaker, Duration.");
+          return;
+        }
+        state.agenda = items;
+        state.currentIndex = -1;
+        resetTimer();
+        renderAgenda();
+        updateUpNext();
+        updatePresenter();
+        els.agendaSummary.textContent = `Loaded ${items.length} agenda item(s).`;
+        saveState();
+      } catch (error) {
+        window.alert(`Failed to read file: ${error.message}`);
+      }
+    };
+    reader.onerror = () => window.alert("Failed to read file.");
+    reader.readAsArrayBuffer(file);
+  }
+
+  function loadSampleAgenda() {
+    state.agenda = parseAgendaRows(SAMPLE_ROWS);
+    state.currentIndex = -1;
+    resetTimer();
+    renderAgenda();
+    updateUpNext();
+    updatePresenter();
+    els.agendaSummary.textContent = `Loaded ${state.agenda.length} sample agenda item(s).`;
+    saveState();
+  }
+
+  function clearAgenda() {
+    state.agenda = [];
+    state.currentIndex = -1;
+    resetTimer();
+    renderAgenda();
+    updateUpNext();
+    updatePresenter();
+    els.agendaSummary.textContent = "Agenda cleared.";
+    saveState();
+  }
+
+  function handleKeydown(event) {
+    const target = event.target;
+    const tagName = target && target.tagName;
+    if (["INPUT", "TEXTAREA", "SELECT"].includes(tagName) || (target && target.isContentEditable)) {
+      return;
+    }
+
+    switch (event.key) {
+      case " ":
+        event.preventDefault();
+        if (state.timer.running) {
+          pauseTimer();
+        } else {
+          startTimer();
+        }
+        break;
+      case "r":
+      case "R":
+        resetTimer();
+        break;
+      case "f":
+      case "F":
+        toggleFullscreen();
+        break;
+      case "s":
+      case "S":
+        if (els.settingsPanel.hidden) {
+          openSettings();
+        } else {
+          closeSettings();
+        }
+        break;
+      case "1":
+        setMode("time");
+        break;
+      case "2":
+        setMode("countdown");
+        break;
+      case "3":
+        setMode("agenda");
+        break;
+      case "ArrowRight":
+        if (state.currentIndex < state.agenda.length - 1) {
+          selectAgendaItem(state.currentIndex + 1, true);
+        }
+        break;
+      case "ArrowLeft":
+        if (state.currentIndex > 0) {
+          selectAgendaItem(state.currentIndex - 1, true);
+        }
+        break;
+      case "Escape":
+        if (!els.presenterOverlay.hidden) {
+          closePresenter();
+        } else if (!els.settingsPanel.hidden) {
+          closeSettings();
+        }
+        break;
+      default:
+        break;
+    }
+  }
+
+  function bindEvents() {
+    els.modeButtons.forEach((button) => {
+      button.addEventListener("click", () => setMode(button.dataset.modebtn));
+    });
+    els.openSettings.addEventListener("click", openSettings);
+    els.closeSettings.addEventListener("click", closeSettings);
+    els.closePresenter.addEventListener("click", closePresenter);
+    els.inputMinutes.addEventListener("change", setTimerFromInputs);
+    els.inputSeconds.addEventListener("change", setTimerFromInputs);
+    els.btnStart.addEventListener("click", startTimer);
+    els.btnPause.addEventListener("click", pauseTimer);
+    els.btnReset.addEventListener("click", resetTimer);
+    els.btnStop.addEventListener("click", stopTimer);
+    els.autoAdvance.addEventListener("change", () => {
+      state.timer.autoAdvance = els.autoAdvance.checked;
+      saveState();
+    });
+    els.agendaFile.addEventListener("change", (event) => {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = "";
+      handleAgendaFile(file);
+    });
+    els.btnLoadSample.addEventListener("click", loadSampleAgenda);
+    els.btnClearAgenda.addEventListener("click", clearAgenda);
+    els.colorText.addEventListener("input", () => {
+      state.settings.textColor = els.colorText.value;
+      applyAppearance();
+      saveState();
+    });
+    els.colorBg.addEventListener("input", () => {
+      state.settings.bgColor = els.colorBg.value;
+      applyAppearance();
+      saveState();
+    });
+    els.showUpNext.addEventListener("change", () => {
+      state.settings.showUpNext = els.showUpNext.checked;
+      updateUpNext();
+      saveState();
+    });
+    els.btnFullscreen.addEventListener("click", toggleFullscreen);
+    els.btnPresenter.addEventListener("click", openPresenter);
+    document.addEventListener("keydown", handleKeydown);
+  }
+
+  function tickClock() {
+    const now = new Date();
+    els.clockTime.textContent = formatClock(now);
+    els.clockDate.textContent = formatDate(now);
+  }
+
+  function startClock() {
+    tickClock();
+    if (clockInterval !== null) {
+      window.clearInterval(clockInterval);
+    }
+    clockInterval = window.setInterval(tickClock, 1000);
+  }
+
+  function init() {
+    cacheElements();
+    loadState();
+    syncTimerInputs();
+    els.autoAdvance.checked = state.timer.autoAdvance;
+    els.colorText.value = state.settings.textColor;
+    els.colorBg.value = state.settings.bgColor;
+    els.showUpNext.checked = state.settings.showUpNext;
+    applyAppearance();
+    bindEvents();
+    startClock();
+    setMode(state.mode);
+    renderTimer();
+    renderAgenda();
+    updateUpNext();
+    updatePresenter();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
