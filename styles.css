@@ -513,6 +513,160 @@ body.settings-open .open-settings {
   }
 }
 
+@media (orientation: landscape) and (min-width: 800px) {
+  .stage {
+    background:
+      radial-gradient(circle at 12% 18%, rgba(74, 158, 255, 0.16), transparent 38%),
+      radial-gradient(circle at 88% 82%, rgba(74, 158, 255, 0.08), transparent 42%),
+      var(--bg-color);
+  }
+
+  .display-mode {
+    padding: 4vmin 6vmin;
+  }
+
+  .clock-time {
+    font-size: clamp(6rem, 24vmin, 24rem);
+    letter-spacing: 0.04em;
+    text-shadow: 0 0 4vmin rgba(74, 158, 255, 0.18);
+  }
+
+  .clock-date {
+    margin-top: 0.6em;
+    font-size: clamp(1.2rem, 3.5vmin, 3rem);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.7;
+  }
+
+  .countdown-label {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    letter-spacing: 0.32em;
+  }
+
+  .countdown-label::before {
+    content: "";
+    width: 3rem;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent), transparent);
+  }
+
+  .countdown-display {
+    font-size: clamp(7rem, 32vmin, 32rem);
+    text-shadow: 0 0 5vmin rgba(74, 158, 255, 0.16);
+  }
+
+  #mode-countdown.has-up-next {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(280px, 0.7fr);
+    grid-template-rows: auto 1fr;
+    column-gap: 5vw;
+    align-items: center;
+    text-align: left;
+  }
+
+  #mode-countdown.has-up-next .countdown-label {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: end;
+  }
+
+  #mode-countdown.has-up-next .countdown-display {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: center;
+  }
+
+  #mode-countdown.has-up-next .up-next {
+    position: static;
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+    padding: 3vmin;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-left: 3px solid var(--accent);
+    border-radius: 1rem;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03));
+    box-shadow: 0 2vmin 6vmin rgba(0, 0, 0, 0.25);
+  }
+
+  #mode-countdown.has-up-next .up-next-content {
+    align-items: flex-start;
+  }
+
+  #mode-countdown.has-up-next .up-next-title {
+    font-size: clamp(1.5rem, 4vmin, 4rem);
+    overflow-wrap: anywhere;
+  }
+
+  .agenda-mode {
+    padding-top: 5vmin;
+  }
+
+  .agenda-heading {
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .agenda-list {
+    width: min(1500px, 94vw);
+  }
+
+  .agenda-item {
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.04));
+    transition: background 0.2s ease, transform 0.2s ease;
+  }
+
+  .agenda-item:hover {
+    transform: translateY(-2px);
+  }
+
+  .presenter-card {
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03));
+  }
+}
+
+@media (orientation: landscape) and (min-width: 1200px) {
+  .agenda-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 600px) {
+  .display-mode {
+    padding: 2vmin 4vmin;
+  }
+
+  .clock-time {
+    font-size: clamp(4rem, 22vmin, 12rem);
+  }
+
+  .countdown-display {
+    font-size: clamp(5rem, 28vmin, 16rem);
+  }
+
+  #mode-countdown.has-up-next .up-next {
+    padding: 2vmin;
+  }
+
+  .agenda-mode {
+    padding-top: 2vmin;
+  }
+
+  .agenda-heading {
+    margin-bottom: 0.3em;
+  }
+
+  .agenda-item {
+    padding: 0.55rem 0.8rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
