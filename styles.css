@@ -121,6 +121,12 @@ button:disabled {
   animation: blink 1s steps(2, start) infinite;
 }
 
+.countdown-display.overtime,
+.presenter-countdown.overtime {
+  color: var(--danger);
+  animation: none;
+}
+
 @keyframes blink {
   50% {
     opacity: 0.35;
@@ -162,6 +168,25 @@ button:disabled {
 .up-next-time {
   font-size: clamp(0.9rem, 2.5vmin, 2rem);
   opacity: 0.65;
+}
+
+.countdown-controls {
+  margin-top: 2vmin;
+}
+
+.countdown-next {
+  padding: 0.45rem 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 0.4rem;
+  background: rgba(0, 0, 0, 0.25);
+  color: inherit;
+  font-size: 0.85rem;
+  opacity: 0.65;
+}
+
+.countdown-next:hover {
+  background: rgba(255, 255, 255, 0.12);
+  opacity: 1;
 }
 
 .agenda-mode {

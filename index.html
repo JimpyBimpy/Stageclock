@@ -27,6 +27,9 @@
           <span id="up-next-time" class="up-next-time"></span>
         </div>
       </div>
+      <div class="countdown-controls">
+        <button id="btn-next-speaker" class="countdown-next" type="button">Next speaker →</button>
+      </div>
     </section>
 
     <section id="mode-agenda" class="display-mode agenda-mode" data-mode="agenda" hidden>
@@ -63,10 +66,6 @@
         <button id="btn-reset" type="button">Reset</button>
         <button id="btn-stop" type="button">Stop</button>
       </div>
-      <label class="checkbox-row" for="auto-advance">
-        <input type="checkbox" id="auto-advance" checked />
-        Auto-advance to next item
-      </label>
     </section>
 
     <section class="settings-section">
@@ -140,7 +139,7 @@
       </label>
       <div class="agenda-editor-row">
         <label for="edit-agenda-time">Start time
-          <input type="time" id="edit-agenda-time" required />
+          <input type="time" id="edit-agenda-time" step="1" required />
         </label>
         <label for="edit-agenda-duration">Duration (minutes)
           <input type="number" id="edit-agenda-duration" min="0.5" max="1440" step="any" required />
