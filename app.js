@@ -85,6 +85,7 @@
     els.colorBg = byId("color-bg");
     els.showUpNext = byId("show-up-next");
     els.btnFullscreen = byId("btn-fullscreen");
+    els.btnFullscreenFab = byId("btn-fullscreen-fab");
     els.btnPresenter = byId("btn-presenter");
     els.presenterOverlay = byId("presenter-overlay");
     els.closePresenter = byId("close-presenter");
@@ -946,6 +947,7 @@
       saveState();
     });
     els.btnFullscreen.addEventListener("click", toggleFullscreen);
+    els.btnFullscreenFab.addEventListener("click", toggleFullscreen);
     els.btnPresenter.addEventListener("click", openPresenter);
     document.addEventListener("keydown", handleKeydown);
   }

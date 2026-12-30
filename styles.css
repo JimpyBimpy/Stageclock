@@ -519,6 +519,25 @@ input[type="color"] {
   background: var(--panel-raised);
 }
 
+.fullscreen-fab {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 40;
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 1rem;
+  opacity: 0.55;
+}
+
+.fullscreen-fab:hover {
+  opacity: 1;
+}
+
 .open-settings {
   position: fixed;
   top: 1rem;
