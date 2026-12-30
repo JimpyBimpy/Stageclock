@@ -81,6 +81,26 @@ button:disabled {
   text-align: center;
 }
 
+.countdown-mode {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "main"
+    "next";
+  overflow: hidden;
+}
+
+.countdown-main {
+  grid-area: main;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 2vmin;
+}
+
 .clock-time {
   font-size: clamp(4rem, 22vmin, 22rem);
   font-variant-numeric: tabular-nums;
@@ -104,7 +124,7 @@ button:disabled {
 }
 
 .countdown-display {
-  font-size: clamp(5rem, 28vmin, 28rem);
+  font-size: clamp(4rem, 26vmin, 26rem);
   font-variant-numeric: tabular-nums;
   font-weight: 800;
   line-height: 1;
@@ -134,16 +154,18 @@ button:disabled {
 }
 
 .up-next {
-  position: absolute;
-  right: 0;
-  bottom: 4vmin;
-  left: 0;
-  padding: 0 4vmin;
+  grid-area: next;
+  position: static;
+  width: 100%;
+  max-height: 35vh;
+  padding: 2vmin 4vmin;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.28);
 }
 
 .up-next-label {
   margin-bottom: 0.25em;
-  font-size: clamp(0.8rem, 2.2vmin, 1.6rem);
+  font-size: clamp(0.75rem, 2vmin, 1.4rem);
   letter-spacing: 0.28em;
   text-transform: uppercase;
   opacity: 0.65;
@@ -156,21 +178,25 @@ button:disabled {
 }
 
 .up-next-title {
-  font-size: clamp(1.2rem, 4.5vmin, 3.8rem);
+  font-size: clamp(1rem, 3.5vmin, 2.8rem);
   font-weight: 700;
 }
 
 .up-next-speaker {
-  font-size: clamp(1rem, 3vmin, 2.4rem);
+  font-size: clamp(0.9rem, 2.5vmin, 1.8rem);
   opacity: 0.85;
 }
 
 .up-next-time {
-  font-size: clamp(0.9rem, 2.5vmin, 2rem);
+  font-size: clamp(0.8rem, 2vmin, 1.4rem);
   opacity: 0.65;
 }
 
 .countdown-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
   margin-top: 2vmin;
 }
 
@@ -190,12 +216,15 @@ button:disabled {
 }
 
 .countdown-previous {
-  margin-bottom: 1vmin;
+  margin: 0;
 }
 
 .countdown-restart {
-  align-self: flex-start;
-  margin-bottom: 1vmin;
+  position: fixed;
+  top: 1rem;
+  left: 1rem;
+  z-index: 80;
+  margin: 0;
 }
 
 .agenda-mode {
@@ -680,46 +709,22 @@ body.settings-open .open-settings {
   }
 
   #mode-countdown {
-    display: grid;
-    grid-template-columns: minmax(0, 1.5fr) minmax(280px, 0.7fr);
-    grid-template-rows: auto auto auto 1fr auto;
-    grid-template-areas:
-      "restart next"
-      "previous next"
-      "status next"
-      "timer next"
-      "timer controls";
-    column-gap: 5vw;
-    align-items: center;
+    grid-template-columns: minmax(0, 1fr) clamp(180px, 28vw, 420px);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "main next";
+    column-gap: 4vw;
     text-align: left;
   }
 
-  #mode-countdown .countdown-restart {
-    grid-area: restart;
-    justify-self: start;
-    align-self: end;
-  }
-
-  #mode-countdown .countdown-previous {
-    grid-area: previous;
-    justify-self: start;
-    align-self: end;
-  }
-
-  #mode-countdown .countdown-label {
-    grid-area: status;
-    align-self: end;
-  }
-
-  #mode-countdown .countdown-display {
-    grid-area: timer;
-    align-self: center;
+  #mode-countdown .countdown-main {
+    grid-area: main;
+    padding: 4vmin;
   }
 
   #mode-countdown .up-next {
-    position: static;
     grid-area: next;
     align-self: center;
+    max-height: none;
     padding: 3vmin;
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-left: 3px solid var(--accent);
@@ -733,25 +738,18 @@ body.settings-open .open-settings {
   }
 
   #mode-countdown .up-next-title {
-    font-size: clamp(1.5rem, 4vmin, 4rem);
+    font-size: clamp(1.2rem, 3vmin, 3rem);
     overflow-wrap: anywhere;
   }
 
   #mode-countdown .countdown-controls {
-    grid-area: controls;
-    align-self: center;
-    justify-self: start;
-    margin-top: 0;
+    justify-content: center;
+    margin-top: 2vmin;
   }
 
   #mode-countdown:not(.has-up-next) {
-    grid-template-columns: minmax(0, 1.5fr) auto;
-    grid-template-rows: auto auto auto 1fr;
-    grid-template-areas:
-      "restart ."
-      "previous ."
-      "status ."
-      "timer controls";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "main";
   }
 
   .agenda-mode {
@@ -803,7 +801,7 @@ body.settings-open .open-settings {
     font-size: clamp(5rem, 28vmin, 16rem);
   }
 
-  #mode-countdown.has-up-next .up-next {
+  #mode-countdown .up-next {
     padding: 2vmin;
   }
 
