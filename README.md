@@ -34,7 +34,7 @@ A fullscreen stage presentation clock with a countdown timer, Excel/CSV agenda i
 
 ### Persistence and shortcuts
 - Settings and agenda are saved in browser local storage.
-- Responsive layout for different screen sizes.
+- Responsive countdown layout with a large centered clock, speaker controls below it, Start over fixed at the top left, and Up Next at the bottom in portrait or to the right in landscape.
 - Keyboard shortcuts for timer, display modes, settings, fullscreen, and agenda navigation.
 
 ## Keyboard shortcuts

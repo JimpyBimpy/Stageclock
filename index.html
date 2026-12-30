@@ -16,11 +16,16 @@
       <div id="clock-date" class="clock-date">—</div>
     </section>
 
-    <section id="mode-countdown" class="display-mode" data-mode="countdown" hidden>
+    <section id="mode-countdown" class="display-mode countdown-mode" data-mode="countdown" hidden>
       <button id="btn-restart" class="countdown-speaker countdown-restart" type="button">↺ Start over</button>
-      <button id="btn-previous-speaker" class="countdown-speaker countdown-previous" type="button">← Previous speaker</button>
-      <div id="countdown-status" class="countdown-label" aria-live="polite">Ready</div>
-      <div id="countdown-display" class="countdown-display" aria-live="polite">05:00</div>
+      <div class="countdown-main">
+        <div id="countdown-status" class="countdown-label" aria-live="polite">Ready</div>
+        <div id="countdown-display" class="countdown-display" aria-live="polite">05:00</div>
+        <div class="countdown-controls">
+          <button id="btn-previous-speaker" class="countdown-speaker countdown-previous" type="button">← Previous speaker</button>
+          <button id="btn-next-speaker" class="countdown-speaker" type="button">Next speaker →</button>
+        </div>
+      </div>
       <div id="up-next" class="up-next" hidden>
         <div class="up-next-label">Up Next</div>
         <div class="up-next-content">
@@ -28,9 +33,6 @@
           <span id="up-next-speaker" class="up-next-speaker"></span>
           <span id="up-next-time" class="up-next-time"></span>
         </div>
-      </div>
-      <div class="countdown-controls">
-        <button id="btn-next-speaker" class="countdown-speaker" type="button">Next speaker →</button>
       </div>
     </section>
 
