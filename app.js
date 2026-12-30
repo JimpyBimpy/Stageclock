@@ -2,6 +2,8 @@
   "use strict";
 
   const STORAGE_KEY = "stageclock-state-v1";
+  const DEFAULT_TEXT_COLOR = "#ffffff";
+  const DEFAULT_BG_COLOR = "#000000";
   const MODES = new Set(["time", "countdown", "agenda"]);
   const SAMPLE_ROWS = [
     ["Time", "Title", "Speaker", "Duration"],
@@ -26,8 +28,8 @@
       endsAt: null,
     },
     settings: {
-      textColor: "#ffffff",
-      bgColor: "#000000",
+      textColor: DEFAULT_TEXT_COLOR,
+      bgColor: DEFAULT_BG_COLOR,
       showUpNext: true,
     },
   };
@@ -84,6 +86,7 @@
     els.btnCancelAgendaEdit = byId("btn-cancel-agenda-edit");
     els.colorText = byId("color-text");
     els.colorBg = byId("color-bg");
+    els.btnResetColors = byId("btn-reset-colors");
     els.showUpNext = byId("show-up-next");
     els.btnFullscreen = byId("btn-fullscreen");
     els.btnFullscreenFab = byId("btn-fullscreen-fab");
@@ -725,6 +728,15 @@
     document.documentElement.style.setProperty("--bg-color", state.settings.bgColor);
   }
 
+  function resetColors() {
+    state.settings.textColor = DEFAULT_TEXT_COLOR;
+    state.settings.bgColor = DEFAULT_BG_COLOR;
+    els.colorText.value = DEFAULT_TEXT_COLOR;
+    els.colorBg.value = DEFAULT_BG_COLOR;
+    applyAppearance();
+    saveState();
+  }
+
   function openSettings() {
     els.settingsPanel.hidden = false;
     document.body.classList.add("settings-open");
@@ -956,6 +968,7 @@
       applyAppearance();
       saveState();
     });
+    els.btnResetColors.addEventListener("click", resetColors);
     els.showUpNext.addEventListener("change", () => {
       state.settings.showUpNext = els.showUpNext.checked;
       updateUpNext();

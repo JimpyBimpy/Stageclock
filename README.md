@@ -30,7 +30,7 @@ A fullscreen stage presentation clock with a countdown timer, Excel/CSV agenda i
 ### Presenter tools
 - Presenter overlay with current item, next item, countdown, and timer status.
 - Fullscreen mode for the audience display, with a small button at the bottom right and the `F` shortcut.
-- Custom text and background colors.
+- Custom text and background colors, plus a reset-to-default button.
 
 ### Persistence and shortcuts
 - Settings and agenda are saved in browser local storage.
