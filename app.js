@@ -53,6 +53,7 @@
     els.clockDate = byId("clock-date");
     els.countdownStatus = byId("countdown-status");
     els.countdownDisplay = byId("countdown-display");
+    els.countdownCurrentTime = byId("countdown-current-time");
     els.btnRestart = byId("btn-restart");
     els.btnPreviousSpeaker = byId("btn-previous-speaker");
     els.btnNextSpeaker = byId("btn-next-speaker");
@@ -745,21 +746,35 @@
   }
 
   function toggleFullscreen() {
-    if (!document.fullscreenElement) {
-      const request = document.documentElement.requestFullscreen;
-      if (request) {
-        const result = request.call(document.documentElement);
+    const fullscreenElement = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement;
+    if (!fullscreenElement) {
+      const target = document.documentElement;
+      const request = target.requestFullscreen || target.webkitRequestFullscreen || target.mozRequestFullScreen || target.msRequestFullscreen;
+      if (!request) {
+        window.alert("Fullscreen is not supported by this browser.");
+        return;
+      }
+      try {
+        const result = request.call(target);
         if (result && typeof result.catch === "function") {
-          result.catch(() => {});
+          result.catch(() => window.alert("Fullscreen could not be started. Your browser or embedded view may be blocking it."));
         }
+      } catch {
+        window.alert("Fullscreen could not be started. Your browser or embedded view may be blocking it.");
       }
       return;
     }
-    if (document.exitFullscreen) {
-      const result = document.exitFullscreen();
+    const exit = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen || document.msExitFullscreen;
+    if (!exit) {
+      return;
+    }
+    try {
+      const result = exit.call(document);
       if (result && typeof result.catch === "function") {
-        result.catch(() => {});
+        result.catch(() => window.alert("Fullscreen could not be exited."));
       }
+    } catch {
+      window.alert("Fullscreen could not be exited.");
     }
   }
 
@@ -956,6 +971,7 @@
     const now = new Date();
     els.clockTime.textContent = formatClock(now);
     els.clockDate.textContent = formatDate(now);
+    els.countdownCurrentTime.textContent = formatClock(now);
   }
 
   function startClock() {

@@ -123,6 +123,13 @@ button:disabled {
   opacity: 0.75;
 }
 
+.countdown-current-time {
+  margin-bottom: 0.5em;
+  font-size: clamp(1rem, 3vmin, 2rem);
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
 .countdown-display {
   font-size: clamp(4rem, 26vmin, 26rem);
   font-variant-numeric: tabular-nums;
@@ -740,6 +747,11 @@ body.settings-open .open-settings {
     flex: 1 1 auto;
     min-width: 0;
     padding: 4vmin;
+  }
+
+  #mode-countdown .countdown-current-time {
+    align-self: flex-start;
+    text-align: left;
   }
 
   #mode-countdown .up-next {
