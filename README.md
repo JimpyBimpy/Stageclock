@@ -6,7 +6,7 @@ A fullscreen stage presentation clock with a countdown timer, Excel/CSV agenda i
 
 ### Display modes
 - **Current Time** — fullscreen digital clock with the current date.
-- **Countdown** — large countdown timer with optional "Up Next" information.
+- **Countdown** — large countdown timer with a current-time row, optional "Up Next" information, and speaker controls.
 - **Agenda** — complete agenda with current, next, and completed items highlighted.
 
 ### Agenda management
