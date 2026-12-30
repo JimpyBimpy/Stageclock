@@ -519,6 +519,25 @@ input[type="color"] {
   background: var(--panel-raised);
 }
 
+.fullscreen-fab {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 40;
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 1rem;
+  opacity: 0.55;
+}
+
+.fullscreen-fab:hover {
+  opacity: 1;
+}
+
 .open-settings {
   position: fixed;
   top: 1rem;
@@ -663,7 +682,7 @@ body.settings-open .open-settings {
   }
 }
 
-@media (orientation: landscape) and (min-width: 800px) {
+@media (orientation: landscape) {
   .stage {
     background:
       radial-gradient(circle at 12% 18%, rgba(74, 158, 255, 0.16), transparent 38%),
@@ -709,20 +728,23 @@ body.settings-open .open-settings {
   }
 
   #mode-countdown {
-    grid-template-columns: minmax(0, 1fr) clamp(180px, 28vw, 420px);
-    grid-template-rows: minmax(0, 1fr);
-    grid-template-areas: "main next";
-    column-gap: 4vw;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 4vw;
     text-align: left;
   }
 
   #mode-countdown .countdown-main {
-    grid-area: main;
+    flex: 1 1 auto;
+    min-width: 0;
     padding: 4vmin;
   }
 
   #mode-countdown .up-next {
-    grid-area: next;
+    position: static;
+    flex: 0 0 clamp(180px, 28vw, 420px);
     align-self: center;
     max-height: none;
     padding: 3vmin;
@@ -745,11 +767,6 @@ body.settings-open .open-settings {
   #mode-countdown .countdown-controls {
     justify-content: center;
     margin-top: 2vmin;
-  }
-
-  #mode-countdown:not(.has-up-next) {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "main";
   }
 
   .agenda-mode {
