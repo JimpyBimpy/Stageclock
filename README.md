@@ -21,7 +21,8 @@ A fullscreen stage presentation clock with a countdown timer, Excel/CSV agenda i
 - Customizable duration in minutes and seconds.
 - Start, pause, reset, and stop controls.
 - Yellow warning under five minutes and red warning under one minute.
-- Next speaker button starts the next item and recalculates the agenda from the exact current start time.
+- Next and Previous speaker buttons start the selected item at the exact current time and recalculate the agenda.
+- Start over button restarts the agenda from the first item.
 - Overtime continues as a red `+MM:SS` counter after zero.
 - Three-beep alarm through the Web Audio API when overtime begins.
 - Timer duration is based on the current timestamp to avoid interval drift.

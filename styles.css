@@ -174,7 +174,7 @@ button:disabled {
   margin-top: 2vmin;
 }
 
-.countdown-next {
+.countdown-speaker {
   padding: 0.45rem 0.75rem;
   border: 1px solid rgba(255, 255, 255, 0.25);
   border-radius: 0.4rem;
@@ -184,9 +184,18 @@ button:disabled {
   opacity: 0.65;
 }
 
-.countdown-next:hover {
+.countdown-speaker:hover {
   background: rgba(255, 255, 255, 0.12);
   opacity: 1;
+}
+
+.countdown-previous {
+  margin-bottom: 1vmin;
+}
+
+.countdown-restart {
+  align-self: flex-start;
+  margin-bottom: 1vmin;
 }
 
 .agenda-mode {
@@ -670,31 +679,46 @@ body.settings-open .open-settings {
     text-shadow: 0 0 5vmin rgba(74, 158, 255, 0.16);
   }
 
-  #mode-countdown.has-up-next {
+  #mode-countdown {
     display: grid;
     grid-template-columns: minmax(0, 1.5fr) minmax(280px, 0.7fr);
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto auto auto 1fr auto;
+    grid-template-areas:
+      "restart next"
+      "previous next"
+      "status next"
+      "timer next"
+      "timer controls";
     column-gap: 5vw;
     align-items: center;
     text-align: left;
   }
 
-  #mode-countdown.has-up-next .countdown-label {
-    grid-column: 1;
-    grid-row: 1;
+  #mode-countdown .countdown-restart {
+    grid-area: restart;
+    justify-self: start;
     align-self: end;
   }
 
-  #mode-countdown.has-up-next .countdown-display {
-    grid-column: 1;
-    grid-row: 2;
+  #mode-countdown .countdown-previous {
+    grid-area: previous;
+    justify-self: start;
+    align-self: end;
+  }
+
+  #mode-countdown .countdown-label {
+    grid-area: status;
+    align-self: end;
+  }
+
+  #mode-countdown .countdown-display {
+    grid-area: timer;
     align-self: center;
   }
 
-  #mode-countdown.has-up-next .up-next {
+  #mode-countdown .up-next {
     position: static;
-    grid-column: 2;
-    grid-row: 1 / span 2;
+    grid-area: next;
     align-self: center;
     padding: 3vmin;
     border: 1px solid rgba(255, 255, 255, 0.12);
@@ -704,13 +728,30 @@ body.settings-open .open-settings {
     box-shadow: 0 2vmin 6vmin rgba(0, 0, 0, 0.25);
   }
 
-  #mode-countdown.has-up-next .up-next-content {
+  #mode-countdown .up-next-content {
     align-items: flex-start;
   }
 
-  #mode-countdown.has-up-next .up-next-title {
+  #mode-countdown .up-next-title {
     font-size: clamp(1.5rem, 4vmin, 4rem);
     overflow-wrap: anywhere;
+  }
+
+  #mode-countdown .countdown-controls {
+    grid-area: controls;
+    align-self: center;
+    justify-self: start;
+    margin-top: 0;
+  }
+
+  #mode-countdown:not(.has-up-next) {
+    grid-template-columns: minmax(0, 1.5fr) auto;
+    grid-template-rows: auto auto auto 1fr;
+    grid-template-areas:
+      "restart ."
+      "previous ."
+      "status ."
+      "timer controls";
   }
 
   .agenda-mode {
