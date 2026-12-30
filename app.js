@@ -53,6 +53,7 @@
     els.clockDate = byId("clock-date");
     els.countdownStatus = byId("countdown-status");
     els.countdownDisplay = byId("countdown-display");
+    els.btnRestart = byId("btn-restart");
     els.btnPreviousSpeaker = byId("btn-previous-speaker");
     els.btnNextSpeaker = byId("btn-next-speaker");
     els.upNext = byId("up-next");
@@ -540,6 +541,10 @@
     goToSpeaker(state.currentIndex - 1);
   }
 
+  function restartAgenda() {
+    goToSpeaker(0);
+  }
+
   function openAgendaEditor(index) {
     const item = state.agenda[index];
     if (!item) {
@@ -665,6 +670,7 @@
 
   function updateUpNext() {
     const nextItem = state.agenda[state.currentIndex + 1];
+    els.btnRestart.hidden = state.agenda.length === 0;
     els.btnPreviousSpeaker.hidden = state.currentIndex <= 0;
     els.btnNextSpeaker.hidden = !nextItem;
     const visible = state.settings.showUpNext && state.mode === "countdown" && Boolean(nextItem);
@@ -914,6 +920,7 @@
     els.btnPause.addEventListener("click", pauseTimer);
     els.btnReset.addEventListener("click", resetTimer);
     els.btnStop.addEventListener("click", stopTimer);
+    els.btnRestart.addEventListener("click", restartAgenda);
     els.btnPreviousSpeaker.addEventListener("click", goToPreviousSpeaker);
     els.btnNextSpeaker.addEventListener("click", goToNextSpeaker);
     els.agendaFile.addEventListener("change", (event) => {
