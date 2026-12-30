@@ -53,6 +53,7 @@
     els.clockDate = byId("clock-date");
     els.countdownStatus = byId("countdown-status");
     els.countdownDisplay = byId("countdown-display");
+    els.btnPreviousSpeaker = byId("btn-previous-speaker");
     els.btnNextSpeaker = byId("btn-next-speaker");
     els.upNext = byId("up-next");
     els.upNextTitle = byId("up-next-title");
@@ -515,21 +516,28 @@
     saveState();
   }
 
-  function goToNextSpeaker() {
-    const nextIndex = state.currentIndex + 1;
-    const nextItem = state.agenda[nextIndex];
-    if (!nextItem) {
+  function goToSpeaker(index) {
+    const item = state.agenda[index];
+    if (!item) {
       return;
     }
     stopTimer();
-    nextItem.time = secondsToTime(timeToSeconds(new Date()));
-    recalculateAgendaTimes(nextIndex);
-    selectAgendaItem(nextIndex, true);
-    if (nextItem.duration) {
+    item.time = secondsToTime(timeToSeconds(new Date()));
+    recalculateAgendaTimes(index);
+    selectAgendaItem(index, true);
+    if (item.duration) {
       startTimer();
     }
-    els.agendaSummary.textContent = `Next speaker started at ${formatAgendaTime(nextItem.time)}. Agenda recalculated.`;
+    els.agendaSummary.textContent = `Speaker started at ${formatAgendaTime(item.time)}. Agenda recalculated.`;
     saveState();
+  }
+
+  function goToNextSpeaker() {
+    goToSpeaker(state.currentIndex + 1);
+  }
+
+  function goToPreviousSpeaker() {
+    goToSpeaker(state.currentIndex - 1);
   }
 
   function openAgendaEditor(index) {
@@ -657,6 +665,7 @@
 
   function updateUpNext() {
     const nextItem = state.agenda[state.currentIndex + 1];
+    els.btnPreviousSpeaker.hidden = state.currentIndex <= 0;
     els.btnNextSpeaker.hidden = !nextItem;
     const visible = state.settings.showUpNext && state.mode === "countdown" && Boolean(nextItem);
     els.upNext.hidden = !visible;
@@ -905,6 +914,7 @@
     els.btnPause.addEventListener("click", pauseTimer);
     els.btnReset.addEventListener("click", resetTimer);
     els.btnStop.addEventListener("click", stopTimer);
+    els.btnPreviousSpeaker.addEventListener("click", goToPreviousSpeaker);
     els.btnNextSpeaker.addEventListener("click", goToNextSpeaker);
     els.agendaFile.addEventListener("change", (event) => {
       const file = event.target.files && event.target.files[0];
